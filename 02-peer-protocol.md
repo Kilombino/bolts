@@ -1785,6 +1785,10 @@ The receiving node:
   - If it follows the BLAKE2b proof of work rules and the channel's
     `channel_type` does not include `option_unified_sigs`:
     - MUST respond with `tx_abort`.
+  - If `funding_contribution_satoshis` is positive and it can't check the
+    inputs the sending node would add (for example, it has no way to look up
+    unspent outputs):
+    - MAY respond with `tx_abort`.
   - If it accepts the splice attempt:
     - MUST respond with `splice_ack`.
   - Otherwise (it rejects the splice):
@@ -1806,6 +1810,11 @@ An unconfirmed input can be evicted or double-spent while the splice waits,
 leaving the splice unable to confirm and the channel unable to shut down.
 Asking for confirmed inputs, in `splice_init` and `splice_ack` and so in the
 `tx_init_rbf` and `tx_ack_rbf` that follow them, avoids that.
+
+A light client can't verify that a peer's input is confirmed and unspent, so it
+can't accept the peer's coins. Refusing at `splice_init`, or at `tx_init_rbf`,
+which a recipient may abort for any reason, tells the initiator before it sends
+any.
 
 ### The `splice_ack` Message
 
