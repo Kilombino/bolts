@@ -2260,6 +2260,9 @@ once a node has received its peer's `channel_reestablish`:
     splice transaction that the reserve transaction spends, directly or
     through other splice transactions, and keep it until the next such
     exchange.
+  - MUST NOT offer an HTLC that would bring the total value of its offered
+    HTLCs above the `max_htlc_value_in_flight_msat` its peer required at
+    channel opening, unless its peer set `option_splice_inflight_cap`.
   - If it used a transaction in place of its peer's above, until the next such
     exchange:
     - MUST NOT offer an HTLC that would bring the total value of its offered
@@ -2283,7 +2286,8 @@ reserves and `max_htlc_value_in_flight_msat` take effect.
 
 Once its peer's `max_htlc_value_in_flight_msat` rises at an exchange, a node
 that limited the `htlc_maximum_msat` of its `channel_update` to the previous
-value SHOULD send a new `channel_update`.
+value, and whose peer sets `option_splice_inflight_cap`, SHOULD send a new
+`channel_update`.
 
 Once the reserves or a `max_htlc_value_in_flight_msat` change at an exchange,
 a node:
@@ -2463,9 +2467,25 @@ reserve transaction is the one both candidates spend, so neither candidate's
 keeps the value of the transaction both candidates spend until an exchange
 lands on a transaction that is or spends that attempt.
 
-`max_htlc_value_in_flight` is odd, and no feature bit is needed: a peer that
-doesn't understand it ignores it, keeps offering HTLCs within the cap from
-channel opening, and the node that raised its cap accepts those as before.
+`max_htlc_value_in_flight` is odd, so a peer that doesn't understand it
+ignores it, keeps offering HTLCs within the cap from channel opening, and the
+node that raised its cap accepts those as before. Understanding the TLV is not
+the same as applying it, though: an implementation can record its peer's value
+without yet checking HTLCs against it, and such a peer would refuse an HTLC
+above the opening cap and drop the connection each time it is sent again. So a
+node offers above its peer's opening cap only to a peer that sets
+`option_splice_inflight_cap`, which says that it applies the values. Accepting
+more needs no bit: a node raises what it takes from its peer on its own
+records alone, since that only widens what it accepts. Values recorded before
+both nodes set the bit count once they do, so a channel spliced between nodes
+that only recorded them lifts without another splice.
+
+A node keeps each `max_htlc_value_in_flight_msat` it checks commitments
+against at the highest value it has applied, even after its peer stops setting
+`option_splice_inflight_cap`: an HTLC added under that value can still be in
+flight, and checking the next `commitment_signed` that carries it against a
+lower one would fail the channel. A lower value limits only the HTLCs added
+from then on.
 `max_accepted_htlcs` and `htlc_minimum_msat` don't depend on the capacity, so a
 splice has no reason to change them.
 
