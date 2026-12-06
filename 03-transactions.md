@@ -1186,11 +1186,34 @@ its output and its sweep (172 + 4184 + 2274), against about 1330 today
 
 ### Message Size (option_pq_hybrid)
 
-`commitment_signed` carries one Falcon-512 signature for each untrimmed HTLC,
-up to 754 bytes each with its length, besides the one for the commitment
-transaction, and a message is at most 65535 bytes, so fewer than 80 HTLC
-signatures fit. `max_accepted_htlcs` is limited to 39 (78 HTLCs in both
-directions) for this reason; see
+`commitment_signed` carries one ECDSA signature and one Falcon-512 signature
+for each untrimmed HTLC, besides the two signatures for the commitment
+transaction. At maximum signature lengths with one or more HTLCs, the message
+size with the defined TLVs is `898 + 818 * num_htlcs` bytes:
+
+| field | bytes |
+|-------|------:|
+| Message type, channel ID, commitment ECDSA signature and HTLC count | 100 |
+| `funding_txid` (one-byte type, one-byte length and 32-byte value) | 34 |
+| `pq_signature` (three-byte type, three-byte length and 752-byte value) | 758 |
+| `pq_htlc_signatures` type and length (three bytes each) | 6 |
+| Per HTLC (64-byte ECDSA signature, two-byte length and 752-byte Falcon-512 signature) | 818 |
+
+The Falcon-512 signatures here do not include the on-chain hash type byte.
+With no HTLCs, the `pq_htlc_signatures` length is a single zero byte, so the
+maximum message size is 896 bytes.
+
+| Untrimmed HTLCs in both directions | Maximum message bytes |
+|------------------------------------|----------------------:|
+| 78 | 64702 |
+| 79 | 65520 |
+| 80 | 66338 |
+
+The [BOLT #8](08-transport.md#lightning-message-specification) limit is 65535
+bytes, including the message type but not the encrypted framing. With both
+peers advertising the same limit, 39 each permits 78 untrimmed HTLCs and
+leaves 833 bytes below that limit. A limit of 40 each would allow 80, which
+would not fit at maximum signature lengths. See
 [BOLT #2](02-peer-protocol.md#the-open_channel-message).
 
 ### Relay Policy (option_pq_hybrid)

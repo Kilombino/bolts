@@ -3347,6 +3347,8 @@ fee changes).
       `pq_htlc_pubkey` for every HTLC transaction, in the same order as
       `htlc_signature`, all without the hash type byte (see
       [BOLT #3](03-transactions.md#hybrid-post-quantum-channels)).
+    - if `num_htlcs` is 0, MUST include `pq_htlc_signatures` with a
+      zero-length value.
   - if it has not recently received a message from the remote node:
       - SHOULD use `ping` and await the reply `pong` before sending `commitment_signed`.
   - If there are `N` pending splice transactions (with `N` greater than `0`):
@@ -3373,9 +3375,9 @@ A receiving node:
       `error` and fail the channel.
   - if the channel's `channel_type` includes `option_pq_hybrid`, and
     `pq_signature` is missing or not valid for its local commitment
-    transaction, or `pq_htlc_signatures` does not hold exactly `num_htlcs`
-    signatures, or any of them is not valid for the corresponding HTLC
-    transaction:
+    transaction, or `pq_htlc_signatures` is missing or does not hold exactly
+    `num_htlcs` signatures, or any of them is not valid for the corresponding
+    HTLC transaction:
     - MUST send a `warning` and close the connection, or send an
       `error` and fail the channel.
   - If there are pending splice transactions and the sending node did not
