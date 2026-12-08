@@ -2112,8 +2112,9 @@ The sending node:
     `funding_contribution_satoshis` used in `splice_init` or `splice_ack`,
     or in previous RBF attempts.
   - MAY set `max_htlc_value_in_flight`, under the same requirements as in
-    `splice_init`; if it does not, the value it set for the last successfully
-    negotiated attempt of this splice applies.
+    `splice_init`; if it does not, the value it set for the last attempt of
+    this splice for which both nodes sent `tx_signatures` applies, or the one
+    it set in `splice_init` or `splice_ack` if no attempt got that far.
 
 The receiving node:
   - If the channel is not quiescent:
@@ -2166,8 +2167,9 @@ The sending node:
     `funding_contribution_satoshis` used in `splice_init` or `splice_ack`,
     or in previous RBF attempts.
   - MAY set `max_htlc_value_in_flight`, under the same requirements as in
-    `splice_init`; if it does not, the value it set for the last successfully
-    negotiated attempt of this splice applies.
+    `splice_init`; if it does not, the value it set for the last attempt of
+    this splice for which both nodes sent `tx_signatures` applies, or the one
+    it set in `splice_init` or `splice_ack` if no attempt got that far.
 
 The receiving node:
   - If `funding_output_contribution` is negative and its absolute value is
@@ -2258,8 +2260,11 @@ once a node has received its peer's `channel_reestablish`:
     the `max_htlc_value_in_flight_msat` it set at channel opening and every
     `max_htlc_value_in_flight` it set for the reserve transaction or for a
     splice transaction that the reserve transaction spends, directly or
-    through other splice transactions, and keep it until the next such
-    exchange.
+    through other splice transactions, or the highest it has used for that
+    node at an earlier exchange if that is greater, and keep it until the next
+    such exchange.
+  - MUST remember the `max_htlc_value_in_flight_msat` it uses for each node
+    across disconnections and restarts.
   - MUST NOT offer an HTLC that would bring the total value of its offered
     HTLCs above the `max_htlc_value_in_flight_msat` its peer required at
     channel opening, unless its peer set `option_splice_inflight_cap`.
@@ -2282,12 +2287,16 @@ once a node has received its peer's `channel_reestablish`:
 Until its first such exchange, a channel uses the channel reserves and the
 `max_htlc_value_in_flight_msat` set at channel opening. Once a node has sent
 and received `splice_locked`, it MAY disconnect and reconnect so that the new
-reserves and `max_htlc_value_in_flight_msat` take effect.
+reserves and `max_htlc_value_in_flight_msat` take effect. Because of the
+SHOULD NOTs below, a node's own updates and offered HTLCs follow the change
+one exchange later than the values it checks its peer's against, so the node
+that spliced out, or whose peer raised its cap, MAY reconnect a second time to
+use them.
 
-Once its peer's `max_htlc_value_in_flight_msat` rises at an exchange, a node
-that limited the `htlc_maximum_msat` of its `channel_update` to the previous
-value, and whose peer sets `option_splice_inflight_cap`, SHOULD send a new
-`channel_update`.
+Once its peer's `max_htlc_value_in_flight_msat` has risen at an exchange and
+the next exchange has passed, a node that limited the `htlc_maximum_msat` of
+its `channel_update` to the previous value, and whose peer sets
+`option_splice_inflight_cap`, SHOULD send a new `channel_update`.
 
 Once the reserves or a `max_htlc_value_in_flight_msat` change at an exchange,
 a node:
@@ -2434,7 +2443,9 @@ the new value. The capacity changes only in a splice, which both nodes agree on
 in `splice_init` and `splice_ack`, so the value rides there and takes effect at
 the same exchange as the reserves, from the same transaction. Taking the
 greatest value set for that transaction and the splice transactions it spends
-makes it rise and never fall, whichever splices the exchanges land on: a node
+makes it rise, whichever splices the exchanges land on, and keeping the
+highest value used before makes sure it never falls, even when an exchange
+lands on an earlier transaction after a node lost its record of a lock: a node
 can negotiate a second splice before the first one's values take effect, and a
 lower value there must not bring the cap down. Lowering the cap could reuse the
 reserve leniency, but is not needed here and is left out for simplicity; a node
@@ -2448,10 +2459,10 @@ lost its record of the lock takes the higher value while its peer takes the
 lower one; the substituting node's rule above keeps its new HTLCs within the
 lower one, as it keeps its own updates within the reserves. The peer that lost
 its record is lenient with HTLCs that come again only as far as it still knows
-the `max_htlc_value_in_flight_msat` it used before. Nothing asks a node to
-remember its caps for this, unlike the reserves: a node that keeps its records
-never needs that leniency, since its own cap only rises, and only a node that
-lost its record of the lock would, which can apply only what it still knows.
+the `max_htlc_value_in_flight_msat` it used before. A node that keeps its
+records never needs that leniency, since it remembers the caps it used and
+they only rise; only a node that lost its record of the lock would, and it can
+apply only what it still knows.
 
 The other case is a node that sets the values as the channel loads, from its
 own lock state, and completes the lock from its peer's `channel_reestablish`
