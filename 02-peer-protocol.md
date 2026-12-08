@@ -2268,6 +2268,11 @@ once a node has received its peer's `channel_reestablish`:
   - MUST NOT offer an HTLC that would bring the total value of its offered
     HTLCs above the `max_htlc_value_in_flight_msat` its peer required at
     channel opening, unless its peer set `option_splice_inflight_cap`.
+  - If its peer did not set `option_splice_inflight_cap` at the previous such
+    exchange and sets it at this one, until the next such exchange:
+    - SHOULD NOT offer an HTLC that would bring the total value of its offered
+      HTLCs above the `max_htlc_value_in_flight_msat` its peer required at
+      channel opening, as if that cap had changed at this exchange.
   - If it used a transaction in place of its peer's above, until the next such
     exchange:
     - MUST NOT offer an HTLC that would bring the total value of its offered
