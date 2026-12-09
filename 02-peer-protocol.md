@@ -2283,11 +2283,11 @@ once a node has received its peer's `channel_reestablish`:
       `max_htlc_value_in_flight_msat` its peer set at channel opening.
     - otherwise: the lower of the `max_htlc_value_in_flight_msat` it now uses
       for its peer and the one it used for its peer at the previous exchange.
-    - if it used a transaction in place of its peer's above, no more than the
-      `max_htlc_value_in_flight_msat` the rule above gives for its peer with
-      its peer's `my_current_funding_locked` as sent (the channel funding
-      transaction if that is missing or names an unknown transaction), and
-      without the highest used at an earlier exchange.
+    - in either case, if it used a transaction in place of its peer's above,
+      no more than the `max_htlc_value_in_flight_msat` the rule above gives
+      for its peer with its peer's `my_current_funding_locked` as sent (the
+      channel funding transaction if that is missing or names an unknown
+      transaction), and without the highest used at an earlier exchange.
   - MUST remember, across disconnections and restarts, its sending cap and
     whether its peer set `option_splice_inflight_cap` at this exchange; at an
     exchange it has no such record of, its peer counts as not having set it.
@@ -2527,7 +2527,9 @@ sends then, and so that a restart does not skip the exchange of delay; a node
 with no record counts the bit as not set, which only delays its own HTLCs by
 one exchange. A node need not advertise a fall of its sending cap: it fails a
 larger HTLC locally until the cap rises again, and a peer that toggles the bit
-on each reconnection then forces no `channel_update`.
+on each reconnection then forces no `channel_update` of its own, beyond the
+`htlc_maximum_msat` carried by updates the node sends anyway and the one it
+sends when the cap rises.
 
 A node keeps each `max_htlc_value_in_flight_msat` it checks commitments
 against at the highest value it has applied, even after its peer stops setting
@@ -2535,6 +2537,7 @@ against at the highest value it has applied, even after its peer stops setting
 flight, and checking the next `commitment_signed` that carries it against a
 lower one would fail the channel. A lower value limits only the HTLCs added
 from then on.
+
 `max_accepted_htlcs` and `htlc_minimum_msat` don't depend on the capacity, so a
 splice has no reason to change them.
 
@@ -3321,7 +3324,8 @@ A sending node:
   `max_accepted_htlcs` HTLCs, in the remote commitment transaction:
     - MUST NOT add an HTLC.
   - if the total value of offered HTLCs would exceed the remote's
-`max_htlc_value_in_flight_msat` in force (see
+`max_htlc_value_in_flight_msat` in force, or its own sending cap if it
+supports `option_splice` (see
 [The `splice_locked` Message](#the-splice_locked-message)):
     - MUST NOT add an HTLC.
   - for the first HTLC it offers:
