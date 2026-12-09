@@ -3324,10 +3324,12 @@ A sending node:
   `max_accepted_htlcs` HTLCs, in the remote commitment transaction:
     - MUST NOT add an HTLC.
   - if the total value of offered HTLCs would exceed the remote's
-`max_htlc_value_in_flight_msat` in force, or its own sending cap if it
-supports `option_splice` (see
+`max_htlc_value_in_flight_msat` in force, or its own sending cap on a channel
+with `option_splice` (see
 [The `splice_locked` Message](#the-splice_locked-message)):
-    - MUST NOT add an HTLC.
+    - MUST NOT add an HTLC, other than one it first sent before the last
+      `channel_reestablish` exchange and is sending again with a
+      `commitment_signed` it has to send again.
   - for the first HTLC it offers:
     - MUST set `id` to 0.
   - MUST increase the value of `id` by 1 for each successive offer.
